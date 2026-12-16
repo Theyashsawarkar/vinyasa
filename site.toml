@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "बुद्धियुक्तो जहातीह उभे सुकृतदुष्कृते ।\nतस्माद्योगाय युज्यस्व योगः कर्मसु कौशलम् ॥"
 shloka_meaning = "So give yourself to yoga: yoga is skill in action."
 shloka_source = "Bhagavad Gītā 2.50"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "Every setting of the desktop, in one place."
+more = "vinyasa is the settings app for Vayu: a GTK 4 window with a page per area, a search box that finds any setting, and vim keys. Its core is themes, through varna; fonts, wallpaper and windows sit beside them."
+
+[[ideas]]
+title = "A search that finds any setting"
+text = "Type what you want to change."
+icon = "keys"
+
+[[ideas]]
+title = "Themes for every tool"
+text = "One theme, applied to the whole desktop."
+icon = "look"
+
+[[ideas]]
+title = "A page per area"
+text = "Themes, fonts, wallpaper and windows."
+icon = "layers"
