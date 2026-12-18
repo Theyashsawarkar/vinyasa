@@ -143,10 +143,13 @@ searchentry { margin: 6px 12px 8px; border-radius: 14px; background-color: alpha
 .setting-title { font-weight: 600; }
 .setting-subtitle { color: @overlay1; font-size: 12px; }
 .theme-card { background-color: alpha(@mantle, 0.7); border-radius: 20px; padding: 10px; border: 2px solid transparent; }
-flowboxchild { border-radius: 22px; padding: 0; }
-flowboxchild:selected .theme-card { border-color: @accent; }
-flowboxchild:focus .theme-card, flowboxchild:focus-visible .theme-card { border-color: alpha(@accent, 0.55); background-color: alpha(@accent, 0.08); }
-flowboxchild:focus .thumb { outline: 2px solid alpha(@accent, 0.55); }
+flowboxchild, flowboxchild:selected { border-radius: 22px; padding: 0; background: none; }
+flowboxchild:selected .theme-card { border-color: alpha(@accent, 0.75); }
+/* the card under the keyboard (h / l / j / k move it, Enter picks it): brighter glass and a near-white rim, apart from
+   the one in use (selected, outlined in the accent), so moving shows even on the card that's already chosen */
+flowboxchild.cursor .theme-card { border-color: alpha(@text, 0.9); background-color: alpha(@text, 0.12); }
+flowboxchild.cursor .thumb { outline: 3px solid alpha(@text, 0.9); }
+flowboxchild.cursor button.swatch { box-shadow: 0 0 0 2px alpha(@text, 0.9); }
 row:focus { outline: none; }
 .card-title { font-weight: 700; }
 flowboxchild:selected .card-title, flowboxchild:selected .card-sub { color: @text; }
@@ -577,15 +580,45 @@ class Window(Gtk.ApplicationWindow):
     def move_in_page(self, step):
         """j / k in a page: down / up a row in a grid of cards, else the next / previous control."""
         f = self.get_focus()
-        grid = f
-        while grid is not None and not isinstance(grid, Gtk.FlowBox):
-            grid = grid.get_parent()
-        if grid is not None:
-            before = self.get_focus()
-            grid.emit("move-cursor", Gtk.MovementStep.DISPLAY_LINES, step, False, False)
-            if self.get_focus() is not before:
-                return
+        card = self.up_to(f, Gtk.FlowBoxChild)
+        if card is not None and isinstance(card.get_parent(), Gtk.FlowBox) and self.grid_step(card, rows=step):
+            return
         self.child_focus(Gtk.DirectionType.TAB_FORWARD if step > 0 else Gtk.DirectionType.TAB_BACKWARD)
+
+    @staticmethod
+    def grid_step(card, cards=0, rows=0):
+        """Move the keyboard from one card to another in its grid: `cards` along
+        the reading order (h / l, across rows), or `rows` up or down to the
+        nearest card in that row (j / k). Moving never picks: the card in use
+        stays selected until Enter. Worked out here rather than with the
+        FlowBox's move-cursor, whose cursor goes stale when the cards are
+        rebuilt (after a pick), leaving h / l dead. False at the grid's edge."""
+        kids = []
+        c = card.get_parent().get_first_child()
+        while c is not None:
+            if c.get_visible() and c.get_child_visible():
+                kids.append(c)
+            c = c.get_next_sibling()
+        if card not in kids:
+            return False
+        if cards:
+            i = max(0, min(len(kids) - 1, kids.index(card) + cards))
+            target = kids[i]
+        else:
+            ys = sorted({k.get_allocation().y for k in kids})
+            r = ys.index(card.get_allocation().y) + rows
+            if not 0 <= r < len(ys):
+                return False
+            x = card.get_allocation().x
+            target = min((k for k in kids if k.get_allocation().y == ys[r]), key=lambda k: abs(k.get_allocation().x - x))
+        if target is card:
+            return cards != 0   # h / l at either end: stay (the key is still the grid's, not the sidebar's)
+        inner = target.get_child()
+        if card.get_focus_child() is not None and inner is not None and inner.get_focusable():
+            inner.grab_focus()   # the keyboard was on a button in the card (an accent swatch): the next one's, so Enter clicks it
+        else:
+            target.grab_focus()
+        return True
 
     def focus_page(self):
         page = self.stack.get_visible_child()
@@ -614,7 +647,15 @@ class Window(Gtk.ApplicationWindow):
 
     def mark_cursor(self):
         """The setting row holding the focus gets .cursor (keys drive this
-        window, so where they act must show)."""
+        window, so where they act must show), and so does the card under it
+        in a grid of cards."""
+        card = self.up_to(self.get_focus(), Gtk.FlowBoxChild)
+        if card is not getattr(self, "cursor_card", None):
+            if getattr(self, "cursor_card", None) is not None:
+                self.cursor_card.remove_css_class("cursor")
+            self.cursor_card = card
+            if card is not None:
+                card.add_css_class("cursor")
         w = self.get_focus()
         while w is not None and not w.has_css_class("setting"):
             w = w.get_parent()
@@ -684,8 +725,7 @@ class Window(Gtk.ApplicationWindow):
             return True
         child = self.up_to(f, Gtk.FlowBoxChild)
         if child is not None and isinstance(child.get_parent(), Gtk.FlowBox):
-            child.get_parent().emit("move-cursor", Gtk.MovementStep.VISUAL_POSITIONS, steps, False, False)
-            return True
+            return self.grid_step(child, cards=steps)
         return False
 
     def current_page(self):
@@ -739,6 +779,8 @@ class Window(Gtk.ApplicationWindow):
             f = self.get_focus()
             if side:
                 self.focus_page()
+            elif isinstance(f, Gtk.FlowBoxChild) and isinstance(f.get_child(), Gtk.Button):
+                f.get_child().emit("clicked")                 # an accent swatch: pick it
             elif isinstance(f, Gtk.FlowBoxChild) and isinstance(f.get_parent(), Gtk.FlowBox):
                 f.get_parent().emit("child-activated", f)   # a theme card or wallpaper: pick it
             elif isinstance(f, Gtk.Switch):

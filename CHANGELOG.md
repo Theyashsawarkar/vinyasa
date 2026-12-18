@@ -2,7 +2,20 @@
 
 Newest first. Releases are tags (`vX.Y.Z`) with `VERSION` in `vinyasa/__init__.py`.
 
-## Unreleased
+## v0.2.1 -- 2026-12-18
+
+- Fixed: `h` / `l` on the theme cards looked dead. The card under the keyboard
+  looked exactly like the theme in use, so `l` into the page showed nothing;
+  moving re-outlined the card you passed as if it were chosen; and after `Enter`
+  picked a theme the cards were rebuilt and the keyboard fell into the search
+  field, where `h` / `l` did nothing. Now the card under the keyboard is
+  brighter glass with a near-white rim, the theme in use keeps its outline
+  until `Enter` picks another, and the keyboard stays on the picked card.
+  `h` / `l` step through the cards (across rows, stopping at either end) and
+  `j` / `k` go to the nearest card in the row below / above, in the wallpaper
+  grid too.
+- The accent swatches show which one the keyboard is on (a near-white ring),
+  `Enter` picks it (it did nothing), and the keyboard stays there after.
 
 - Website: pranali joins the family list in the footer; the site builder passes ruff.
 - The website, closer to Vayu's own: the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, the page you're on as the white pill, glass "On this page" and footer panels, releases as cards. No glow behind the logo, no coloured line beside the verse.

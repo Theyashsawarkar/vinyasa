@@ -91,6 +91,14 @@ class ThemePage(Page):
 
     def refresh(self):
         conf = self.app.conf()
+        f = self.app.get_focus()
+        while f is not None and f is not self.flow:
+            f = f.get_parent()
+        had_keys = f is self.flow   # the keyboard was on a card (Enter picked one): give it back after the rebuild
+        sw = self.app.get_focus()
+        while sw is not None and not isinstance(sw, Gtk.FlowBoxChild):
+            sw = sw.get_parent()
+        swatch_at = sw.get_index() if sw is not None and sw.get_parent() is self.accents else -1   # same for a swatch
         while (c := self.flow.get_first_child()):
             self.flow.remove(c)
         self.cards = {}
@@ -114,6 +122,8 @@ class ThemePage(Page):
             self.cards[tid] = child
             if tid == conf["theme"]:
                 self.flow.select_child(child)
+                if had_keys:
+                    GLib.idle_add(lambda c=child: c.grab_focus() and False)
         ctx, t = self.core.resolve(conf)
         while (c := self.accents.get_first_child()):
             self.accents.remove(c)
@@ -122,6 +132,8 @@ class ThemePage(Page):
             b.selected = ctx["accent"] == ctx[key] and bool(conf.get("accent"))
             b.connect("clicked", lambda _b, k=key: self.set_accent(k))
             self.accents.append(b)
+        if swatch_at >= 0 and (c := self.accents.get_child_at_index(swatch_at)) is not None:
+            GLib.idle_add(lambda c=c: c.get_child().grab_focus() and False)
         self.accent_default.set_sensitive(bool(conf.get("accent")))
         self.app.busy_refresh = True
         variant = t["meta"]["variant"]

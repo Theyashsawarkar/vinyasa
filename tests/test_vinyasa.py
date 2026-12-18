@@ -72,6 +72,48 @@ class Gui(unittest.TestCase):
         self.assertFalse(win.matches(tools, "wallpaper"))
         win.destroy()
 
+    def test_hl_move_through_theme_cards_and_never_pick(self):
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import GLib, Gtk
+
+        from vinyasa.app import Window
+
+        class FakeApp(Gtk.Application):
+            pass
+        app = FakeApp(application_id="dev.vayu.VinyasaTest2")
+        app.core = core
+        app.provider = None
+        app.register(None)
+        win = Window(app)
+        win.present()
+        ctx = GLib.MainContext.default()
+        for _ in range(200):
+            ctx.iteration(False)
+        page = next(p for p in win.pages if p.title == "Theme")
+        page.refresh()
+        for _ in range(200):
+            ctx.iteration(False)
+        kids = list(page.cards.values())
+        chosen = page.flow.get_selected_children()
+        kids[-1].grab_focus()
+        self.assertTrue(win.adjust(-1))                   # h: the card before
+        self.assertIs(win.get_focus(), kids[-2])
+        self.assertTrue(kids[-2].has_css_class("cursor"))  # and it shows
+        self.assertFalse(kids[-1].has_css_class("cursor"))
+        self.assertEqual(page.flow.get_selected_children(), chosen)   # moving picks nothing
+        self.assertTrue(win.adjust(5))                    # 5l: clamps at the last card, stays in the grid
+        self.assertIs(win.get_focus(), kids[-1])
+        # after a pick the cards are rebuilt: the keyboard comes back to the picked card and h still moves
+        page.refresh()
+        for _ in range(200):
+            ctx.iteration(False)
+        new = page.cards[win.conf()["theme"]]
+        self.assertIs(win.get_focus(), new)
+        self.assertTrue(win.adjust(-1))
+        self.assertIsNot(win.get_focus(), new)
+        win.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

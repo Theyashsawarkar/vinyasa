@@ -1,2 +1,2 @@
 """vinyasa (विन्यास, "arrangement"): Vayu's settings."""
-VERSION = "0.2.0"
+VERSION = "0.2.1"
